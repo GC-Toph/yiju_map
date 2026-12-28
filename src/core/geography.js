@@ -24,16 +24,25 @@ function indexPlaces() {
     }
     return { cells, rows };
   }
+  const rows = (i, imported) =>
+    state.pois
+      .filter((p) => p.k === i && !p.batch === !imported)
+      .map((p) => [p.x, p.y, p.name, 0, p.quality]);
   indices = groups.map((_, i) => ({
-    base: index(data.poi[i]),
-    manual: index(
-      state.pois
-        .filter((p) => p.k === i)
-        .map((p) => [p.x, p.y, p.name, 0, p.quality]),
-    ),
+    manual: index(rows(i, false)),
+    survey: index([...data.poi[i], ...rows(i, true)]),
   }));
 }
-function nearest(x, y, i) {
+// Facilities are fully recorded here: inside the bundled pack, or a view imported from the street layer.
+function surveyed(x, y) {
+  return (
+    (!data.id && Math.max(Math.abs(x), Math.abs(y)) <= 22300) ||
+    state.imports.some(
+      ({ box: [l, b, r, t] }) => x >= l && x <= r && y >= b && y <= t,
+    )
+  );
+}
+function nearest(x, y, i, complete = surveyed(x, y)) {
   let dist = Infinity,
     p = null;
   function probe(q) {
@@ -44,9 +53,8 @@ function nearest(x, y, i) {
     }
   }
   const lists = [indices[i].manual];
-  // This condition only controls coverage of the legacy pack, not point selection.
-  if (!data.id && Math.max(Math.abs(x), Math.abs(y)) <= 22300)
-    lists.push(indices[i].base);
+  // Bulk data ends at the edge of its survey. Past it, the nearest entry would only look like a long way to go.
+  if (complete) lists.push(indices[i].survey);
   const gx = Math.floor(x / 1500),
     gy = Math.floor(y / 1500);
   for (const { cells, rows } of lists) {
@@ -66,9 +74,11 @@ function nearest(x, y, i) {
 function local(x, y) {
   const key = x + "," + y;
   if (cache.has(key)) return cache.get(key);
+  const complete = surveyed(x, y);
   const a = groups.map((_, i) => {
-    const { dist, p } = nearest(x, y, i);
-    if (!p) return { p: null, dist: null, score: null };
+    const { dist, p } = nearest(x, y, i, complete);
+    if (!p || (!complete && dist > Scoring.reach(i)))
+      return { p: null, dist: null, score: null };
     const extra = p[3],
       bonus =
         i === 3 ? Math.min(8, extra / 15000) : i === 1 ? 0 : extra ? 6 : 0;

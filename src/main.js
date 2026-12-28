@@ -1,4 +1,4 @@
-readCities();
+readAreas();
 $("city").onchange = (e) => {
   if (e.target.value === "new") {
     $("city").value = city;

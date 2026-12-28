@@ -42,9 +42,12 @@ const Scoring = (() => {
     return Math.min(walk, 6 + access * 14 + km * 2.45, km * 4.3 + 11);
   }
   const clamp = (n) => Math.max(0, Math.min(100, n));
+  const typical = [1600, 850, 600, 1000, 1100, 1000];
   function distanceScore(m, i) {
-    return 100 / (1 + (m / [1600, 850, 600, 1000, 1100, 1000][i]) ** 1.65);
+    return 100 / (1 + (m / typical[i]) ** 1.65);
   }
+  // How far a facility entered by hand counts where the surroundings have not been fully recorded.
+  const reach = (i) => typical[i] * 2;
   function mean(values, weights) {
     let total = 0,
       denom = 0;
@@ -180,6 +183,7 @@ const Scoring = (() => {
   }
   return {
     distanceScore,
+    reach,
     mean,
     categories,
     pointFields,

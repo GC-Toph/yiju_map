@@ -3,11 +3,22 @@ let gazetteer = [],
   towns = [],
   cityIndex = [];
 const defaultCities = ["sh", "bj", "gz", "sz", "hz"];
-function readCities() {
-  try {
-    cityList = JSON.parse(localStorage.getItem("yiju-areas") || "[]");
-  } catch {}
-  for (const item of cityList) addCityOption(item);
+// Adds areas this tab does not list yet and returns what is stored.
+function readAreas() {
+  const stored = parse(read("yiju-areas")) ?? [];
+  for (const item of stored)
+    if (!cityList.some((a) => a.id === item.id)) {
+      cityList.push(item);
+      addCityOption(item);
+    }
+  return stored;
+}
+// Areas are only ever added, so uniting the lists of several tabs loses nothing.
+function saveAreas() {
+  return (
+    readAreas().length === cityList.length ||
+    write("yiju-areas", JSON.stringify(cityList))
+  );
 }
 function addCityOption(item) {
   $("city").insertBefore(new Option(item.name, item.id), $("newOption"));
@@ -128,11 +139,6 @@ function askCity(initial = "", position = null) {
     if (!existing && !builtin) {
       cityList.push(item);
       addCityOption(item);
-      try {
-        localStorage.setItem("yiju-areas", JSON.stringify(cityList));
-      } catch {
-        toast("当前区域仅本次有效");
-      }
     }
     $("modal").close();
     $("city").value = builtin || item.id;

@@ -110,8 +110,9 @@ function paint() {
     top = oy / k,
     bt = (oy - h) / k;
   c.lineJoin = c.lineCap = "round";
+  const drawn = []; // each layer's path in this view, shared by its passes below
   function draw(g, color, l = 0) {
-    if (!data.geo[g].current) {
+    if (!drawn[g]) {
       let pp = new Path2D();
       for (let arr of data.geo[g]) {
         let [x, y, r, t] = arr.rect;
@@ -121,15 +122,15 @@ function paint() {
           pp.lineTo(X(arr[i]), Y(arr[i + 1]));
         if (g < 2) pp.closePath();
       }
-      data.geo[g].current = pp;
+      drawn[g] = pp;
     }
     if (l) {
       c.strokeStyle = color;
       c.lineWidth = l;
-      c.stroke(data.geo[g].current);
+      c.stroke(drawn[g]);
     } else {
       c.fillStyle = color;
-      c.fill(data.geo[g].current);
+      c.fill(drawn[g]);
     }
   }
   if (showLocal && !data.id && z > 8) {
@@ -146,8 +147,8 @@ function paint() {
       draw(i, i === 8 ? "#d8c9ad" : "#d9d8d0", (i - 1.8) * sf);
     for (let i = 6; i < 9; i++)
       draw(i, i === 8 ? "#fff2c9" : "#fff", (i - 3) * sf);
-    data.geo.forEach((g) => delete g.current);
   }
+  let faded = false;
   if (hot && z >= 8 && (state.works.length || state.pois.length || !data.id)) {
     const step = Math.max(135, Math.round(18 / k / 50) * 50),
       x0 = Math.floor(left / step) * step,
@@ -175,13 +176,17 @@ function paint() {
           y = y0 - j * step;
         if (!inside({ x, y })) continue;
         const pos = xy(map.containerPointToLatLng([X(x) - 100, Y(y) - 100]));
-        let s = evaluate(pos).areaScore;
+        const { areaScore: s, life } = evaluate(pos);
         if (s == null) continue;
+        // Without facility data nearby the colour rests on the chosen places alone, so it is drawn fainter.
+        const unknown = life == null && (state.pois.length || !data.id);
+        if (unknown) faded = true;
         let v = Math.max(0, Math.min(7.99, (s - 54) / 4.35)),
           r = Math.floor(v);
         for (let t = 0; t < 4; t++)
           buf[(j * nx + i) * 4 + t] =
-            stops[r][t] * (1 - v + r) + stops[r + 1][t] * (v - r);
+            (stops[r][t] * (1 - v + r) + stops[r + 1][t] * (v - r)) *
+            (unknown && t === 3 ? 0.4 : 1);
       }
     ctx.putImageData(img, 0, 0);
     let cell = step * k;
@@ -190,6 +195,7 @@ function paint() {
     c.drawImage(grid, X(x0) - cell / 2, Y(y0) - cell / 2, nx * cell, ny * cell);
     c.restore();
   }
+  $("faded").hidden = !faded;
   if (!showLocal) return;
   c.save();
   c.globalAlpha = 0.88;

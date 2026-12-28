@@ -94,8 +94,8 @@ function edit(type, id = -1, p = null) {
     $("modal").close();
     fit();
     render();
-    if (!work) {
-      let index = rank.findIndex((a) => a.id === arr.indexOf(item));
+    const index = rank.findIndex((a) => a.id === state.homes.indexOf(item));
+    if (index >= 0) {
       $("cards").scrollTop = $("r" + index).offsetTop - $("r0").offsetTop;
       toast("已更新排名 · 第 " + (index + 1) + " 名");
     } else toast("热力图与排名已更新");
@@ -179,11 +179,7 @@ function removeItem() {
   };
 }
 
-function nextCode() {
-  return "ABCDEFGHIJKL"
-    .split("")
-    .find((c) => !state.works.some((w) => w.code === c));
-}
+const nextCode = () => Records.freeCode(state.works);
 function pointEditor(original, p) {
   const role = original?.role || groups[p?.k] || "工作";
   return `<label>地点类别<select id="role">${["工作", ...groups, "家人", "其他"].map((m) => `<option ${m === role ? "selected" : ""}>${m}</option>`).join("")}</select></label>

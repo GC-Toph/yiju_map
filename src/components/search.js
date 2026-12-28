@@ -18,7 +18,7 @@ function lookupPlaces(text) {
     state.pois.map((p) => [p.name, p.x, p.y, p.k]),
     [...state.works, ...state.homes].map((p) => [p.name, p.x, p.y, -1]),
     data.search,
-    streetResults.values(),
+    streetPlaces(),
     towns,
   ];
   for (const layer of entries)

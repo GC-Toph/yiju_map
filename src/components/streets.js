@@ -1,7 +1,8 @@
 // Leaflet requests visible OpenFreeMap vector tiles only when the user enables this layer.
 let streetLayer = null,
   onlineSeq = 0,
-  streetResults = new Map();
+  streetTiles = new Map(); // "z/x/y" to the named places of that tile: [name, x, y, category]
+const streetPlaces = () => [...streetTiles.values()].flat();
 function switchStreets() {
   if (loading) return;
   state.online = !state.online;
@@ -12,7 +13,7 @@ function setStreets(enabled) {
   const token = ++onlineSeq;
   if (streetLayer) map.removeLayer(streetLayer);
   streetLayer = null;
-  streetResults.clear();
+  streetTiles.clear();
   $("streets").classList.toggle("enabled", enabled);
   $("streets").setAttribute("aria-pressed", String(enabled));
   if (!loading) paint();
@@ -42,7 +43,9 @@ function setStreets(enabled) {
               if (!r.ok) throw Error();
               let layers = decodeMapTile(new Uint8Array(await r.arrayBuffer()));
               if (token === onlineSeq) {
-                drawTile(tile, layers, pt);
+                const labels = tileLabels(layers);
+                rememberTile(pt, labels);
+                drawTile(tile, layers, labels, pt);
                 loaded++;
               }
               done(null, tile);
@@ -82,7 +85,65 @@ function setStreets(enabled) {
   }
   attach();
 }
-function drawTile(tile, layers, pt) {
+// Street-tile subclasses that count as facilities, by index in `groups`. Clinics and nursing
+// homes share the hospital class, so the class alone is not enough.
+const tileCategories = {
+  hospital: 0,
+  school: 1,
+  kindergarten: 1,
+  convenience: 2,
+  park: 3,
+  supermarket: 4,
+  subway: 5,
+};
+// Named features anchored inside a tile, positioned in its 512 px canvas.
+function tileLabels(layers) {
+  const labels = [];
+  for (const id of ["place", "transportation_name", "poi"])
+    for (let i = 0; i < (layers[id]?.length ?? 0); i++) {
+      const f = layers[id].feature(i),
+        name = f.properties["name:zh"] || f.properties.name,
+        path = f.loadGeometry()[0];
+      if (!name || name.length > 60 || !path?.length) continue;
+      const p = path[Math.floor(path.length / 2)],
+        x = (p.x * 512) / f.extent,
+        y = (p.y * 512) / f.extent;
+      if (x < 0 || x >= 512 || y < 0 || y >= 512) continue;
+      const k = id === "poi" ? tileCategories[f.properties.subclass] : null;
+      labels.push({ id, name, x, y, k: k ?? -1 });
+    }
+  return labels;
+}
+function rememberTile(pt, labels) {
+  if (streetTiles.size >= 400)
+    streetTiles.delete(streetTiles.keys().next().value);
+  streetTiles.set(
+    pt.z + "/" + pt.x + "/" + pt.y,
+    labels.map(({ name, x, y, k }) => {
+      const pos = xy(
+        map.unproject(L.point(pt.x * 256 + x / 2, pt.y * 256 + y / 2), pt.z),
+      );
+      return [name, pos.x, pos.y, k];
+    }),
+  );
+}
+// All places in the tiles covering the view, or null unless every one is loaded at zoom 14.
+// Tiles of lower zooms leave out everything but stations.
+function placesInView() {
+  const bounds = map.getBounds(),
+    at = (corner) => map.project(corner, 14).divideBy(256).floor(),
+    from = at(bounds.getNorthWest()),
+    to = at(bounds.getSouthEast()),
+    places = [];
+  for (let x = from.x; x <= to.x; x++)
+    for (let y = from.y; y <= to.y; y++) {
+      const tile = streetTiles.get("14/" + x + "/" + y);
+      if (!tile) return null;
+      places.push(...tile);
+    }
+  return places;
+}
+function drawTile(tile, layers, labels, pt) {
   const ctx = tile.getContext("2d");
   ctx.fillStyle = "#f4f2eb";
   ctx.fillRect(0, 0, 512, 512);
@@ -144,57 +205,27 @@ function drawTile(tile, layers, pt) {
     });
   }
   let placed = [];
-  for (let id of ["place", "transportation_name", "poi"])
-    forLayer(id, (props, f, k) => {
-      const name = props["name:zh"] || props.name;
-      if (!name || name.length > 60) return;
-      let path = f.loadGeometry()[0];
-      if (!path?.length) return;
-      const p = path[Math.floor(path.length / 2)],
-        x = p.x * k,
-        y = p.y * k;
-      if (x < 0 || x >= 512 || y < 0 || y >= 512) return;
-      let cat =
-        {
-          hospital: 0,
-          school: 1,
-          kindergarten: 1,
-          convenience: 2,
-          park: 3,
-          supermarket: 4,
-          subway: 5,
-        }[props.subclass] ??
-        { hospital: 0, school: 1, park: 3 }[props.class] ??
-        -1;
-      const pos = xy(
-        map.unproject(L.point(pt.x * 256 + x / 2, pt.y * 256 + y / 2), pt.z),
-      );
-      if (streetResults.size >= 15000)
-        streetResults.delete(streetResults.keys().next().value);
-      streetResults.set(
-        name + ":" + Math.round(pos.x / 100) + ":" + Math.round(pos.y / 100),
-        [name, pos.x, pos.y, cat],
-      );
-      const sz = id === "place" ? 27 : 22,
-        width = (sz * name.length) / 2;
-      if (
-        x < width ||
-        x > 512 - width ||
-        y < 20 ||
-        y > 494 ||
-        placed.some(
-          (q) =>
-            Math.abs(q.x - x) < width + q.width + 18 && Math.abs(q.y - y) < 50,
-        )
+  for (const { id, name, x, y } of labels) {
+    const sz = id === "place" ? 27 : 22,
+      width = (sz * name.length) / 2;
+    if (
+      x < width ||
+      x > 512 - width ||
+      y < 20 ||
+      y > 494 ||
+      placed.some(
+        (q) =>
+          Math.abs(q.x - x) < width + q.width + 18 && Math.abs(q.y - y) < 50,
       )
-        return;
-      placed.push({ x, y, width });
-      ctx.textAlign = "center";
-      ctx.font = sz + "px sans-serif";
-      ctx.fillStyle = id === "poi" ? "#446875" : "#485563";
-      ctx.strokeStyle = "#fffe";
-      ctx.lineWidth = 5;
-      ctx.strokeText(name, x, y);
-      ctx.fillText(name, x, y);
-    });
+    )
+      continue;
+    placed.push({ x, y, width });
+    ctx.textAlign = "center";
+    ctx.font = sz + "px sans-serif";
+    ctx.fillStyle = id === "poi" ? "#446875" : "#485563";
+    ctx.strokeStyle = "#fffe";
+    ctx.lineWidth = 5;
+    ctx.strokeText(name, x, y);
+    ctx.fillText(name, x, y);
+  }
 }

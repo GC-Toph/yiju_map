@@ -4,80 +4,32 @@ function numOrNull(id) {
 }
 function facilities() {
   if (loading) return;
+  const last = state.imports.at(-1),
+    count = last && state.pois.filter((p) => p.batch === last.id).length;
   show(
     "补充周边配套",
-    `<p>录入医院、学校、商店、公园或地铁站，更新这个区域的热力图和所有候选房源。仅保存在当前浏览器。</p>
+    `<p>录入医院、学校、商店、公园或地铁站，更新附近的热力图和候选房源。较远的位置不受影响。仅保存在当前浏览器。</p>
  <div class="actions"><button class="primary" id="newPoi" onclick="editFacility()">添加设施</button>
  <button onclick="$('importPois').click()">导入 JSON</button><button onclick="exportPois()">导出 JSON</button></div>
  <input type="file" id="importPois" accept=".json" hidden><p id="fileError" class="danger"></p>
- <div id="nearbyList"></div><h3>已补充 ${state.pois.length} 处</h3>
+ <div id="nearbyList"></div><div class="row listTitle"><h3 class="fill">已补充 ${state.pois.length} 处</h3>${last ? `<button class="link" id="undoImport">撤销上次导入（${count} 处）</button>` : ""}</div>
  <div id="manualList">${state.pois.map((p, i) => `<button onclick="editFacility(${i})">${esc(p.name)}<span class="fill"></span>${groups[p.k]} ${icon("edit", 15)}</button>`).join("") || "<p>也可以在地图上点击位置，选择「补充配套」。</p>"}</div>
  <details><summary>导入格式</summary><p>JSON 数组，使用 WGS84 经纬度。导入时按类别、名称、位置合并，质量为可选的 0–100 分。</p><pre>${esc(JSON.stringify([poiRecord({ x: 0, y: 0, k: 3, name: "示例公园", quality: 90 })], null, 2))}</pre></details>`,
   );
-  if (streetLayer) {
-    const bounds = map.getBounds(),
-      origin = xy(map.getCenter());
-    const options = Array.from(streetResults.values())
-      .filter(
-        ([name, x, y, k]) =>
-          k >= 0 &&
-          bounds.contains(ll({ x, y })) &&
-          !state.pois.some(
-            (a) => a.k === k && Math.hypot(a.x - x, a.y - y) < 100,
-          ),
-      )
-      .map(([place, x, y, k]) => ({
-        place,
-        x,
-        y,
-        k,
-        dist: Math.hypot(x - origin.x, y - origin.y),
-      }))
-      .sort((a, b) => a.dist - b.dist);
-    const dest = $("nearbyList");
-    dest.innerHTML =
-      "<details><summary>从当前地图选择设施（" +
-      options.length +
-      "）</summary><p>仅列出当前视野内已加载并识别的地点。放大地图可查看更详细的图块，核实后保存才会参与评分。「全部导入」会一次加入视野内全部已识别设施。</p>" +
-      (options.length
-        ? '<div class="actions"><button class="primary" type="button" id="importAllPois">全部导入</button></div>'
-        : "") +
-      "<div></div></details>";
-    if (options.length)
-      $("importAllPois").onclick = () => {
-        let next = [...state.pois],
-          added = 0;
-        for (const p of options) {
-          if (
-            next.some(
-              (q) => q.k === p.k && Math.hypot(q.x - p.x, q.y - p.y) < 100,
-            )
-          )
-            continue;
-          next.push({
-            name: p.place,
-            k: p.k,
-            x: p.x,
-            y: p.y,
-            quality: null,
-          });
-          added++;
-        }
-        if (!added) return toast("视野内没有可导入的新设施");
-        try {
-          commitPois(next);
-          facilities();
-        } catch (e) {
-          toast(e.message);
-        }
-      };
-    for (const p of options.slice(0, 60)) {
-      const b = document.createElement("button");
-      b.textContent = groups[p.k] + " · " + p.place;
-      b.onclick = () => editFacility(-1, p);
-      dest.querySelector("div").appendChild(b);
-    }
-  }
+  if (last)
+    $("undoImport").onclick = () => {
+      if (!confirm(`确定移除上次导入的 ${count} 处设施？`)) return;
+      try {
+        commitPois(
+          state.pois.filter((p) => p.batch !== last.id),
+          state.imports.slice(0, -1),
+        );
+        facilities();
+      } catch (e) {
+        $("fileError").textContent = e.message;
+      }
+    };
+  if (streetLayer) nearbyFacilities();
   const input = $("importPois");
   input.onchange = async () => {
     try {
@@ -124,6 +76,78 @@ function facilities() {
     }
   };
 }
+// Lists what the street layer shows in view that neither the bundled pack nor the user has yet.
+function nearbyFacilities() {
+  const bounds = map.getBounds(),
+    origin = xy(map.getCenter()),
+    low = xy(bounds.getSouthWest()),
+    high = xy(bounds.getNorthEast()),
+    box = [low.x, low.y, high.x, high.y],
+    places = placesInView(),
+    options = [];
+  const visible = (places ?? streetPlaces())
+    .filter(([, x, y, k]) => k >= 0 && bounds.contains(ll({ x, y })))
+    .map(([place, x, y, k]) => ({
+      place,
+      x,
+      y,
+      k,
+      dist: Math.hypot(x - origin.x, y - origin.y),
+    }))
+    .sort((a, b) => a.dist - b.dist);
+  for (const p of visible)
+    if (
+      nearest(p.x, p.y, p.k, true).dist >= 100 &&
+      !options.some((q) => q.k === p.k && Math.hypot(q.x - p.x, q.y - p.y) < 100)
+    )
+      options.push(p);
+  // An empty view is worth importing too: it records that nothing is there.
+  const complete =
+    places &&
+    (options.length ||
+      !surveyed(low.x, low.y) ||
+      !surveyed(high.x, high.y) ||
+      !surveyed(low.x, high.y) ||
+      !surveyed(high.x, low.y));
+  $("nearbyList").innerHTML = `<details><summary>从当前地图选择设施（${options.length}）</summary>
+ <p>列出视野内已识别、而离线数据和补充列表都没有的设施。核实后保存才会参与评分。${
+   complete
+     ? "「全部导入」会加入全部这些设施，并把当前视野记为已查全，范围内按实际距离计分。"
+     : places
+       ? ""
+       : "放大到能看清街巷并等图块加载完，就能一次导入整个视野。"
+ }</p>
+ ${complete ? '<div class="actions"><button class="primary" type="button" id="importAllPois">全部导入</button></div>' : ""}<div></div></details>`;
+  if (complete)
+    $("importAllPois").onclick = () => {
+      const id = Date.now();
+      try {
+        commitPois(
+          [
+            ...state.pois,
+            ...options.map(({ place, k, x, y }) => ({
+              name: place,
+              k,
+              x,
+              y,
+              quality: null,
+              batch: id,
+            })),
+          ],
+          [...state.imports, { id, box }],
+        );
+        facilities();
+      } catch (e) {
+        toast(e.message);
+      }
+    };
+  for (const p of options.slice(0, 60)) {
+    const b = document.createElement("button");
+    b.textContent = groups[p.k] + " · " + p.place;
+    b.onclick = () => editFacility(-1, p);
+    $("nearbyList").querySelector("details > div:last-child").appendChild(b);
+  }
+}
 function poiRecord(p) {
   const c = ll(p);
   return {
@@ -145,15 +169,15 @@ function exportPois() {
   link.click();
   setTimeout(() => URL.revokeObjectURL(link.href), 1500);
 }
-function commitPois(next) {
-  const prev = state.pois;
-  state.pois = next;
+function commitPois(pois, imports = state.imports) {
+  const before = { pois: state.pois, imports: state.imports };
+  Object.assign(state, { pois, imports });
   indexPlaces();
   if (state.formula)
     try {
       calculateCustom(state.formula);
     } catch (e) {
-      state.pois = prev;
+      Object.assign(state, before);
       indexPlaces();
       throw Error("请先调整当前公式。" + e.message);
     }

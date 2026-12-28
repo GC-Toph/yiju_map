@@ -398,3 +398,22 @@ body.picking #lookup {
 #toast {
   bottom: 90px;
 }
+.listTitle {
+  margin: 18px 0 6px;
+}
+.listTitle h3 {
+  margin: 0;
+}
+#unsaved {
+  flex: none;
+  padding: 9px var(--pad);
+  background: #fdecea;
+  color: #8f2c22;
+  font-size: 14px;
+}
+#faded {
+  display: block;
+  margin-top: 6px;
+  color: #58666c;
+  font-size: 12px;
+}

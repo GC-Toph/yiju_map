@@ -51,8 +51,11 @@ function show(title, html) {
   if (!$("modal").open) $("modal").showModal();
   $("modal").scrollTop = 0;
 }
+// Only a press that began on the backdrop closes the dialog, not a text selection that ends there.
+let pressed = null;
+$("modal").addEventListener("pointerdown", (e) => (pressed = e.target));
 $("modal").onclick = (e) => {
-  if (e.target === $("modal")) $("modal").close();
+  if (e.target === $("modal") && pressed === e.target) $("modal").close();
 };
 function field(k, label, v, min = 1, max = 999999, step = 1, optional = false) {
   return `<label>${label}<input id="${k}" type="number" min="${min}" max="${max}" step="${step}" value="${v ?? ""}" ${optional ? 'placeholder="未评价"' : "required"}></label>`;

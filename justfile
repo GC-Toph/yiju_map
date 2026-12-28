@@ -1,5 +1,5 @@
 # Python 3.9+ with its standard library is sufficient.
-python := env_var_or_default("PYTHON", "python")
+python := env_var_or_default("PYTHON", if os_family() == "windows" { "python" } else { "python3" })
 
 default:
     @just --list

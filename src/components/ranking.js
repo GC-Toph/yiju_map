@@ -70,7 +70,7 @@ function render() {
           .on("click", () => atMark(p, () => detail(i)))
           .addTo(marks);
         p.marker = el;
-        return `<button id="r${i}" class="card" onclick="detail(${i})"><div class="photo">${p.img ? `<img alt="" src="${photo(p.img)}">` : icon("home", 28)}<b>${i + 1}</b></div><div class="fill"><h3>${esc(p.name)}</h3><div class="meta">${p.rooms} 室<i></i>${p.area} ㎡<i></i>${p.yield == null ? "租金待补" : p.yield.toFixed(2) + "%"}</div><div class="price">${p.price}<small>万</small>${p.price > state.budget ? '<span class="pill">超预算</span>' : p.points.some((v, j) => state.works[j].direction !== "far" && v.time > v.target) ? '<span class="pill">超时</span>' : ""}</div></div><div class="score">${n}<small>${state.sort === "custom" ? "公式值" : "分"}</small></div></button>`;
+        return `<button id="r${i}" class="card" onclick="detail(${i})"><div class="photo">${p.img ? `<img alt="" src="${photo(p.img)}">` : icon("home", 28)}<b>${i + 1}</b></div><div class="fill"><h3>${esc(p.name)}</h3><div class="meta">${p.rooms} 室<i></i>${p.area} ㎡<i></i>${p.yield == null ? "租金待补" : p.yield.toFixed(2) + "%"}</div><div class="price">${p.price}<small>万</small>${p.price > state.budget ? '<span class="pill">超预算</span>' : p.points.some((v, j) => state.works[j].direction !== "far" && v.time > v.target) ? '<span class="pill">超时</span>' : p.life == null ? '<span class="pill">配套待补</span>' : ""}</div></div><div class="score">${n}<small>${state.sort === "custom" ? "公式值" : "分"}</small></div></button>`;
       })
       .join("") || '<div class="empty">点击下方按钮添加第一套房源</div>';
   if (rank.some((p) => p.img))
