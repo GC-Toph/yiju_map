@@ -1,0 +1,400 @@
+#lookup {
+  position: relative;
+  width: min(35vw, 510px);
+  margin-left: 16px;
+}
+.searchBar {
+  border: 1px solid #dde5e6;
+  border-radius: 10px;
+  background: #f6f8f9;
+  padding: 10px 13px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #65747d;
+}
+.searchBar:focus-within {
+  border-color: var(--green);
+  background: white;
+}
+.searchBar input {
+  font: inherit;
+  font-size: 15px;
+  min-width: 0;
+  flex: 1;
+  border: 0;
+  background: none;
+  outline: 0;
+  color: #1b333d;
+}
+#suggestions {
+  position: absolute;
+  width: 100%;
+  padding: 6px;
+  background: white;
+  max-height: 43dvh;
+  top: calc(100% + 8px);
+  border-radius: 11px;
+  overflow: auto;
+  box-shadow: 0 8px 32px #1939412b;
+}
+#suggestions button {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+  white-space: normal;
+}
+#suggestions small,
+#matches small {
+  display: block;
+  color: #75848b;
+  font-size: 12px;
+  font-weight: 400;
+}
+#suggestions p {
+  color: #596d75;
+  font-size: 14px;
+  padding: 6px;
+  margin: 0;
+}
+.highlight {
+  background: #eef7f5;
+}
+.role {
+  font-weight: 400;
+  font-size: 12px;
+  color: #65727c;
+  margin-left: 5px;
+}
+#formulaStatus {
+  margin: 0 var(--pad) 4px;
+  color: #00725b;
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex-shrink: 0;
+}
+#formulaStatus.paused {
+  color: #637379;
+}
+#formulaStatus[hidden] + #cards {
+  margin-top: 1px;
+}
+.formulaButton {
+  margin: 4px var(--pad) 8px;
+  background: #eef7f4;
+  color: #00765f;
+  font-weight: 600;
+  padding: 9px 13px;
+  flex-shrink: 0;
+}
+.formulaButton:hover {
+  background: #dff4eb;
+}
+#formulaLabel {
+  font-size: 13px;
+  font-weight: 400;
+}
+.full {
+  grid-column: 1/-1;
+}
+#modal:has(.builder) {
+  width: min(530px, 95vw);
+}
+.builder textarea {
+  font:
+    16px/1.6 ui-monospace,
+    monospace;
+  resize: vertical;
+  border: 1px solid #b7c7c6;
+  border-radius: 9px;
+  width: 100%;
+  padding: 10px;
+  color: #0b443d;
+}
+.builder textarea:focus {
+  outline: 2px solid #00866d50;
+}
+.presets,
+.operators,
+.variables {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin: 9px 0;
+}
+.builder :is(.presets, .variables, .operators) button {
+  background: #f1f4f5;
+  color: #304651;
+  padding: 6px 10px;
+  font-size: 13px;
+  border-radius: 7px;
+}
+.builder .operators button {
+  padding: 5px 8px;
+  font: 14px monospace;
+}
+.builder .variables button {
+  background: #def3ee;
+  color: #006c5b;
+}
+.builder :is(.presets, .variables, .operators) button:hover {
+  background: #c7e9df;
+}
+#preview,
+.formulaBreakdown {
+  background: #f3f7f7;
+  padding: 12px 15px;
+  border-radius: 10px;
+  font-size: 14px;
+  margin: 12px 0;
+}
+#preview .row {
+  padding-top: 4px;
+  overflow-wrap: anywhere;
+  gap: 8px;
+}
+#preview .row strong {
+  color: #007960;
+}
+.varTitle {
+  margin: 10px 0;
+}
+.varTitle select {
+  width: 65%;
+  margin: 0;
+  font-size: 14px;
+}
+#units {
+  font-size: 13px;
+}
+.formulaBreakdown code {
+  display: block;
+  overflow-wrap: anywhere;
+  margin: 7px 0;
+}
+.score:has(small:not(:empty)) {
+  max-width: 105px;
+  overflow-wrap: anywhere;
+}
+aside:has(#sort option[value="custom"]:checked) .score {
+  font-size: 20px;
+  letter-spacing: 0;
+}
+aside:has(#sort option[value="custom"]:checked) .score small {
+  display: block;
+  text-align: right;
+  margin-top: 5px;
+}
+.housepin {
+  width: max-content;
+  min-width: 63px;
+  padding: 0 9px;
+  left: 50%;
+  translate: -50% 0;
+}
+body.picking #lookup {
+  visibility: hidden;
+}
+#jobs {
+  scrollbar-width: thin;
+  max-height: min(28dvh, 242px);
+}
+#jobs .job {
+  min-width: 0;
+}
+@media (max-width: 920px) {
+  header {
+    gap: 10px;
+  }
+  #lookup {
+    margin-left: 0;
+  }
+  header button span {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  header {
+    height: 101px;
+    flex-wrap: wrap;
+    align-content: center;
+    gap: 3px 7px;
+    padding-bottom: 5px;
+  }
+  #lookup {
+    order: 10;
+    width: 100%;
+  }
+  .searchBar {
+    padding: 8px 10px;
+  }
+  .searchBar input {
+    font-size: 16px;
+  }
+  .role {
+    display: none;
+  }
+  article {
+    height: 38dvh;
+    min-height: 250px;
+  }
+  main {
+    scroll-padding-top: 40dvh;
+  }
+  body.picking article {
+    height: calc(100dvh - 101px);
+  }
+  footer {
+    padding: 8px 16px;
+  }
+  .formulaButton {
+    margin-top: 8px;
+  }
+  .job small {
+    font-size: 11px;
+  }
+  dialog .inner {
+    padding: 16px;
+  }
+  .builder .presets button {
+    font-size: 12px;
+    padding: 6px;
+  }
+  .builder .operators button {
+    padding: 5px 6px;
+  }
+  .meta {
+    font-size: 12px;
+  }
+}
+@media (max-height: 620px) {
+  aside {
+    overflow: auto;
+  }
+  #cards {
+    min-height: 180px;
+    flex-shrink: 0;
+  }
+  #jobs {
+    max-height: 120px;
+  }
+  #workPanel {
+    flex-shrink: 0;
+  }
+}
+@media (max-width: 760px) and (max-height: 620px) {
+  article {
+    position: relative;
+  }
+  aside {
+    overflow: visible;
+  }
+}
+#city {
+  width: 100px;
+  text-overflow: ellipsis;
+}
+#supply {
+  margin: 10px var(--pad) 0;
+  padding: 9px 12px;
+  color: #166e60;
+  border: 1px solid #cfe2de;
+}
+#poiCount {
+  font-size: 12px;
+  color: #627577;
+}
+#manualList,
+#areaMatches {
+  max-height: 190px;
+  overflow: auto;
+}
+#areaMatches {
+  font-size: 14px;
+  color: #4d6366;
+}
+#manualList button,
+#areaMatches button {
+  width: 100%;
+  text-align: left;
+  justify-content: flex-start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#streets.enabled {
+  background: #00866d;
+  color: white;
+}
+#map .userPoi b {
+  display: grid;
+  place-items: center;
+  background: #284f73;
+  color: white;
+  font-size: 12px;
+  width: 23px;
+  height: 23px;
+  border: 2px solid white;
+  box-shadow: 0 2px 6px #2344;
+  border-radius: 6px;
+}
+#editor summary {
+  padding: 6px 0;
+}
+#editor label {
+  overflow-wrap: anywhere;
+}
+#modal pre {
+  font-size: 13px;
+  white-space: pre-wrap;
+}
+#jobs {
+  max-height: min(24vh, 216px);
+}
+#jobs .job {
+  min-height: 67px;
+}
+#jobs {
+  grid-auto-rows: max-content;
+}
+@media (max-width: 760px) {
+  #city {
+    width: 86px;
+  }
+  #jobs .job {
+    min-height: 55px;
+  }
+  #areaMatches {
+    max-height: 145px;
+  }
+  #supply {
+    padding: 6px 10px;
+  }
+  #tools {
+    gap: 4px;
+  }
+  #map .leaflet-popup-content {
+    margin: 10px 13px;
+  }
+  #map .leaflet-popup-content button {
+    padding: 5px;
+  }
+  #map .leaflet-popup-content p {
+    margin: 3px 0;
+  }
+}
+#nearbyList details div {
+  max-height: 200px;
+  overflow: auto;
+}
+#nearbyList button {
+  white-space: normal;
+  text-align: left;
+}
+#areaOnline {
+  accent-color: var(--green);
+}
+#toast {
+  bottom: 90px;
+}

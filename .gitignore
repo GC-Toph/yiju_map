@@ -1,0 +1,11 @@
+# Build artifact, regenerate with `just single`
+dist/
+
+# OS / editor junk
+Thumbs.db
+desktop.ini
+.DS_Store
+*.log
+
+# Dependencies (project needs none, kept for safety)
+node_modules/

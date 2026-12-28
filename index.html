@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <title>宜居地图 · 多人通勤选房</title>
+    <link rel="stylesheet" href="vendor/leaflet/leaflet.css" />
+    <link rel="stylesheet" href="src/styles/base.css" />
+    <link rel="stylesheet" href="src/styles/map.css" />
+    <link rel="stylesheet" href="src/styles/dialogs.css" />
+    <link rel="stylesheet" href="src/styles/responsive.css" />
+    <link rel="stylesheet" href="src/styles/custom.css" />
+  </head>
+  <body>
+    <header>
+      <div class="brand">
+        <svg width="36" height="38" viewBox="0 0 36 38" aria-hidden="true">
+          <path
+            fill="#00866d"
+            d="M18 37C15 35 2 25 2 16a16 16 0 0 1 32 0c0 9-13 19-16 21Z"
+          />
+          <path
+            fill="white"
+            d="M9 15l9-8 9 8v8a1 1 0 0 1-1 1h-5v-7h-6v7h-5a1 1 0 0 1-1-1Z"
+          /></svg
+        >宜居地图
+      </div>
+      <div class="city" data-i="pin">
+        <select id="city" aria-label="切换城市">
+          <option value="sh">上海市</option>
+          <option value="bj">北京市</option>
+          <option value="sz">深圳市</option>
+          <option value="gz">广州市</option>
+          <option value="hz">杭州市</option>
+          <option value="new" id="newOption">＋ 添加城市或区域</option>
+        </select>
+      </div>
+      <div id="lookup">
+        <div class="searchBar" data-i="search">
+          <input
+            id="placeSearch"
+            type="search"
+            autocomplete="off"
+            aria-label="搜索地点"
+            placeholder="搜索城市、地点或经纬度"
+          />
+        </div>
+        <div id="suggestions" hidden></div>
+      </div>
+      <div class="fill"></div>
+      <button onclick="about()" data-i="info" title="评分说明">
+        <span>评分说明</span></button
+      ><button
+        id="export"
+        class="primary"
+        onclick="downloadCSV()"
+        data-i="download"
+        title="导出排名"
+      >
+        <span>导出排名</span>
+      </button>
+    </header>
+    <main>
+      <aside>
+        <section id="workPanel">
+          <div class="row">
+            <h2>关注地点</h2>
+            <span class="count" id="wc"></span>
+            <div class="fill"></div>
+            <button data-i="plus" class="link" onclick="edit('work')">
+              添加地点
+            </button>
+          </div>
+          <div id="jobs"></div>
+        </section>
+        <button id="supply" onclick="facilities()" data-i="pin">
+          补充配套<span class="fill"></span><span id="poiCount"></span>
+        </button>
+        <section id="ranks">
+          <div class="row">
+            <h2>房源排名</h2>
+            <span class="count" id="hc"></span>
+            <div class="fill"></div>
+            <div class="sort" data-i="sort">
+              <select id="sort" aria-label="排序方式">
+                <option id="customOption" value="custom" disabled>
+                  自定义公式
+                </option>
+                <option value="total" selected>综合评分</option>
+                <option value="commute">地点优先</option>
+                <option value="life">配套优先</option>
+                <option value="yield">租售比优先</option>
+                <option value="price">总价最低</option>
+              </select>
+            </div>
+          </div>
+        </section>
+        <button class="formulaButton" onclick="openFormula()" data-i="formula">
+          排序公式<span class="fill"></span
+          ><span id="formulaLabel">自动加权</span>
+        </button>
+        <div id="formulaStatus" hidden><code id="formulaText"></code></div>
+        <div id="cards"></div>
+        <footer>
+          <button class="primary" data-i="plus" onclick="edit('house')">
+            添加房源
+          </button>
+        </footer>
+      </aside>
+      <article>
+        <div id="map"></div>
+        <div class="modes float">
+          <button data-i="heat" id="heat" onclick="setHeat(true)">热力图</button
+          ><button data-i="map" id="plain" onclick="setHeat(false)">
+            普通地图
+          </button>
+        </div>
+        <button id="prefs" class="float" data-i="tune" onclick="preferences()">
+          评分偏好
+        </button>
+        <div id="legend" class="float">
+          <b>选房适宜度</b>
+          <div>低<span></span>高</div>
+        </div>
+        <div id="tools">
+          <button
+            class="float"
+            id="streets"
+            title="在线街道底图"
+            onclick="switchStreets()"
+            aria-label="在线街道底图"
+            data-i="map"
+          ></button>
+          <button
+            data-i="target"
+            class="float"
+            onclick="fit()"
+            aria-label="查看所有地点"
+            title="查看所有地点"
+          ></button>
+          <div class="float">
+            <button
+              onclick="map.zoomIn()"
+              data-i="plus"
+              aria-label="放大"
+            ></button
+            ><button
+              onclick="map.zoomOut()"
+              data-i="minus"
+              aria-label="缩小"
+            ></button>
+          </div>
+        </div>
+        <div id="pick" hidden></div>
+        <div id="loader">正在加载城市地图…</div>
+      </article>
+    </main>
+    <dialog id="modal"></dialog>
+    <div id="toast" role="status"></div>
+    <script src="vendor/leaflet/leaflet.min.js"></script>
+    <script src="src/core/formula.js"></script>
+    <script src="src/core/scoring.js"></script>
+    <script src="src/core/assets.js"></script>
+    <script src="src/components/ui.js"></script>
+    <script src="src/core/store.js"></script>
+    <script src="src/core/geography.js"></script>
+    <script src="src/components/map.js"></script>
+    <script src="src/components/search.js"></script>
+    <script src="src/components/editor.js"></script>
+    <script src="src/components/formula-editor.js"></script>
+    <script src="src/components/ranking.js"></script>
+    <script src="src/components/preferences.js"></script>
+    <script src="src/components/export.js"></script>
+    <script src="vendor/vector/decoder.js"></script>
+    <script src="src/components/cities.js"></script>
+    <script src="src/components/streets.js"></script>
+    <script src="src/components/facilities.js"></script>
+    <script src="src/main.js"></script>
+  </body>
+</html>

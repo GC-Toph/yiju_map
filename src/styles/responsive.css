@@ -1,0 +1,212 @@
+@media (max-height: 795px) and (min-width: 761px) {
+  header {
+    height: 61px;
+  }
+  section {
+    padding-top: 15px;
+  }
+  .card {
+    padding: 13px 0;
+  }
+  .job {
+    padding: 9px 13px;
+  }
+  #jobs {
+    gap: 7px;
+    margin-top: 9px;
+  }
+  #workPanel {
+    padding-bottom: 14px;
+  }
+  footer {
+    padding: 12px var(--pad);
+  }
+  .photo {
+    height: 73px;
+  }
+}
+@media (max-width: 760px) {
+  body {
+    --pad: 16px;
+  }
+  header {
+    padding: 0 12px;
+    height: 56px;
+    gap: 6px;
+  }
+  .brand {
+    font-size: 17px;
+    gap: 5px;
+  }
+  .brand svg {
+    width: 27px;
+  }
+  .city {
+    padding-left: 9px;
+    gap: 2px;
+  }
+  .city svg {
+    display: none;
+  }
+  .city select {
+    font-size: 14px;
+  }
+  header button {
+    padding: 8px;
+  }
+  header button span {
+    display: none;
+  }
+  header .primary {
+    padding: 8px 10px;
+  }
+  main {
+    display: block;
+    overflow: auto;
+  }
+  article {
+    height: 45dvh;
+    min-height: 310px;
+    position: sticky;
+    top: 0;
+    z-index: 12;
+  }
+  main {
+    display: flex;
+    flex-direction: column;
+  }
+  article {
+    order: -1;
+    flex: none;
+  }
+  aside {
+    width: 100%;
+    flex: none;
+  }
+  #cards {
+    overflow: visible;
+  }
+  .modes {
+    top: 10px;
+    left: 10px;
+    padding: 3px;
+  }
+  .modes button,
+  #prefs {
+    padding: 7px 9px;
+    font-size: 13px;
+    gap: 4px;
+  }
+  #prefs {
+    right: 10px;
+    top: 10px;
+    height: 38px;
+  }
+  #tools {
+    bottom: 22px;
+    right: 10px;
+    gap: 5px;
+  }
+  #tools button {
+    height: 32px;
+    width: 32px;
+  }
+  #legend {
+    bottom: 23px;
+    left: 10px;
+    padding: 6px 9px;
+    font-size: 12px;
+  }
+  #legend span {
+    width: 85px;
+    height: 7px;
+  }
+  #legend div {
+    margin-top: 2px;
+    gap: 5px;
+  }
+  #jobs {
+    grid-template-columns: 1fr 1fr;
+    gap: 7px;
+    margin-top: 8px;
+  }
+  .job {
+    gap: 7px;
+    padding: 8px;
+    min-width: 0;
+  }
+  .job .letter {
+    width: 24px;
+    line-height: 24px;
+    font-size: 13px;
+  }
+  .job strong {
+    font-size: 14px;
+  }
+  .job small {
+    font-size: 12px;
+    gap: 2px;
+  }
+  .job > svg,
+  .job small svg {
+    display: none;
+  }
+  .job small i {
+    margin: 0 3px;
+  }
+  #workPanel {
+    padding-top: 10px;
+    padding-bottom: 12px;
+  }
+  #ranks {
+    padding-top: 13px;
+    padding-bottom: 0;
+  }
+  .card {
+    padding: 13px 0;
+  }
+  footer {
+    position: sticky;
+    bottom: 0;
+    background: white;
+    padding: 9px var(--pad);
+    z-index: 3;
+  }
+  footer button {
+    padding: 10px;
+  }
+  h2 {
+    font-size: 16px;
+  }
+  .marker > div {
+    transform: scale(0.83);
+  }
+  .leaflet-container .leaflet-control-attribution {
+    font-size: 10px;
+  }
+  .workpin span {
+    font-size: 14px;
+  }
+  body.picking article {
+    height: calc(100dvh - 56px);
+  }
+  body.picking aside {
+    display: none;
+  }
+}
+body.picking header button,
+body.picking aside {
+  pointer-events: none;
+}
+#cards {
+  position: relative;
+}
+.leaflet-pane canvas.leaflet-layer {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+#map .leaflet-marker-icon {
+  background: transparent;
+  border: 0;
+}
