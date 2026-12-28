@@ -96,9 +96,15 @@ async function launch() {
       socket.send(JSON.stringify({ id, method, params, sessionId }));
     });
 
-  // Pages in the same `profile` context share localStorage, like tabs of one browser.
+  const contexts = new Set();
+  const reset = async () => {
+    for (const browserContextId of contexts) await send("Target.disposeBrowserContext", { browserContextId });
+    contexts.clear();
+  };
+  // Pages in the same context share localStorage, like tabs of one browser.
   async function open({ context, width = 1280, height = 800, mobile = false, before = "" } = {}) {
     context ??= (await send("Target.createBrowserContext")).browserContextId;
+    contexts.add(context);
     const { targetId } = await send("Target.createTarget", { url: "about:blank", browserContextId: context });
     const { sessionId } = await send("Target.attachToTarget", { targetId, flatten: true });
     const call = (method, params) => send(method, params, sessionId);
@@ -152,7 +158,6 @@ async function launch() {
         await until(ready);
       },
       block: (urls) => call("Network.setBlockedURLs", { urls }),
-      close: () => send("Target.closeTarget", { targetId }),
     };
   }
   async function close() {
@@ -165,7 +170,7 @@ async function launch() {
     server.closeAllConnections();
     fs.rmSync(profile, { recursive: true, force: true, maxRetries: 5 });
   }
-  return { base, open, close };
+  return { open, reset, close };
 }
 
 module.exports = {

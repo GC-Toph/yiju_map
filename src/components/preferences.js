@@ -25,7 +25,7 @@ function preferences() {
     if ((!w[0] && !w[1]) || !w.slice(3).some(Boolean))
       return ($("error").textContent =
         "地点与配套至少保留一项，五类配套也至少保留一项。");
-    if (state.formula) {
+    if (state.sort === "custom") {
       try {
         calculateCustom(state.formula, {
           ...state,

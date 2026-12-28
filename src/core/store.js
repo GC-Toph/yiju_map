@@ -16,6 +16,7 @@ let data,
 const groups = Scoring.categories,
   colors = ["#5165d9", "#e06a2d", "#a246bb", "#127095", "#cf4680", "#518434"],
   modes = ["地铁", "驾车", "骑行", "步行"],
+  roles = ["工作", ...groups, "家人", "其他"],
   letter = (i) => String.fromCharCode(65 + i);
 let settings, defaults;
 
@@ -112,6 +113,7 @@ function sample() {
       target: null,
       quality: 100,
       direction: "near",
+      demo: 1, // dropped once edited, like a sample home's img
     };
   });
   const rows = settings.homes.map((row) => [...row]);

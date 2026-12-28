@@ -1,5 +1,5 @@
 // Regression tests that run the real page in an installed Chrome or Edge. Skipped when there is none.
-const { test, before, after } = require("node:test");
+const { test, before, after, afterEach } = require("node:test");
 const assert = require("node:assert/strict");
 const { launch, sleep, missing } = require("./chrome.cjs");
 
@@ -10,6 +10,7 @@ const app = (name, body) => test(name, { skip: missing }, body);
 before(async () => {
   if (!missing) browser = await launch();
 });
+afterEach(() => browser?.reset());
 after(() => browser?.close());
 
 // Stands in for OpenFreeMap: like the real tiles, only zoom 14 carries more than stations.
@@ -276,4 +277,127 @@ app("街道底图放大后重画原图块，批量导入的标记放大后才显
   assert.equal(await page.run(markers), 1);
   await page.run(look(0, 0, 12));
   assert.equal(await page.run(markers), 0);
+});
+
+// Replaces the download so a test can read the file, and feeds one to the import dialog.
+const capture = "saveFile = (name, content) => { window.saved_ = { name, content }; }; 0";
+const feed = (content, button) => `(async () => {
+  backups();
+  await readBackup(new File([${JSON.stringify(content)}], "backup.json"));
+  window.preview = $("modal").textContent;
+  window.confirm = () => true;
+  $("${button}").click();
+})()`;
+const settled = "!loading && !$('modal').open";
+
+app("备份能在另一台设备上完整恢复", async () => {
+  const one = await browser.open({ before: fakeTiles([at(200, 0, "hospital"), at(400, 0, "park")]) });
+  await one.goto();
+  await one.run(addHome("上海的家", 500, 500));
+  await one.run(
+    `askCity("成都", { place: "成都", lon: ${chengdu.lon}, lat: ${chengdu.lat} }); $("newArea").requestSubmit(); 0`,
+  );
+  await one.until("!loading && data.name === '成都' && !!streetLayer");
+  await one.run(`edit("work", -1, { x: 3000, y: 0, place: "公司" }); $("editor").requestSubmit(); 0`);
+  await one.run(addHome("成都的家", 0, 0));
+  await one.run(look(0, 0, 14));
+  await one.until("!!placesInView()");
+  await one.run("facilities(); $('importAllPois').click(); $('modal').close(); 0");
+  await one.run("state.formula = '地点分 + 配套分'; state.sort = 'custom'; render()");
+  await one.run(`${capture}; saveBackup(); 0`);
+  const { name, content } = await one.run("saved_");
+  assert.match(name, /^宜居地图-全部备份-\d{4}-\d\d-\d\d\.json$/);
+  assert.deepEqual(Object.keys(JSON.parse(content).cities).length, 2, "只看过的城市不进备份");
+
+  const two = await browser.open();
+  await two.goto();
+  await two.run(feed(content, "combineAll"));
+  await two.until(settled);
+  assert.match(await two.run("preview"), /上海市.*7 套房源.*成都.*1 套房源 · 1 个关注地点 · 2 处配套 · 排序公式/s);
+  const view = "({ city: $('city').selectedOptions[0].text, rank: rank.map((h) => [h.name, h.total, h.custom]), pois: state.pois, imports: state.imports })";
+  await two.run("loadCity(cityList[0].id); $('city').value = cityList[0].id; 0");
+  await two.until("!loading && data.name === '成都'");
+  assert.deepEqual(await two.run(view), await one.run(view));
+  assert.equal(await two.run(stored("sh") + ".homes.length"), 7);
+  assert.deepEqual([...one.errors, ...two.errors], []);
+});
+
+app("合并分享文件时保留双方的房源，实测时间跟随正确的地点", async () => {
+  const [one, two] = [await browser.open(), await browser.open()];
+  for (const page of [one, two]) await page.goto();
+  const reset = "state.homes = []; state.works = []; render(); 0";
+  const point = (name, x) => `edit("work", -1, { x: ${x}, y: 0, place: "${name}" }); $("editor").requestSubmit(); 0`;
+  // Each side calls the shared office by a different code.
+  await one.run(reset);
+  await one.run(point("公司", 1000));
+  await one.run(addHome("共同看中", 0, 0));
+  await one.run(addHome("对方找的", 600, 600));
+  await one.run(`edit("house", 1); $("tA").value = 33; $("editor").requestSubmit(); 0`);
+  await two.run(reset);
+  await two.run(point("学校", -2000));
+  await two.run(point("公司", 1000));
+  await two.run(addHome("自己找的", 300, 300));
+  await two.run(addHome("共同看中", 0, 0));
+  await two.run(`state.budget = 500; render(); ${capture}`);
+  await one.run(`${capture}; shareCity()`);
+  await one.until("!!window.saved_");
+  await two.run(feed(await one.run("saved_.content"), "combineAll"));
+  await two.until(settled);
+  assert.deepEqual(await two.run("state.homes.map((h) => h.name).sort()"), ["共同看中", "对方找的", "自己找的"].sort());
+  assert.deepEqual(await two.run("state.works.map((w) => w.code + w.name)"), ["A学校", "B公司"]);
+  assert.deepEqual(await two.run("state.homes.find((h) => h.name === '对方找的').minutes"), { B: 33 });
+  assert.equal(await two.run("state.budget"), 500);
+
+  const before = await two.run("localStorage.getItem('yiju5-sh')");
+  await two.run(feed(await one.run("saved_.content"), "combineAll"));
+  await two.until(settled);
+  assert.match(await two.run("$('toast').textContent"), /都有了/);
+  assert.equal(await two.run("localStorage.getItem('yiju5-sh')"), before, "重复合并不应有变化");
+
+  await two.run(feed(await one.run("saved_.content"), "replaceAll"));
+  await two.until(settled);
+  assert.deepEqual(await two.run("state.homes.map((h) => h.name)"), ["共同看中", "对方找的"]);
+});
+
+app("导入失败时不改动现有数据，文件里的代码不会执行", async () => {
+  const page = await browser.open();
+  await page.goto();
+  await page.run(addHome("自己的房源", 100, 100));
+  const attack = '<img src=x onerror="window.hacked=1">';
+  const file = (cities) => JSON.stringify({ app: "yiju", version: 1, areas: [], cities });
+  const shared = {
+    works: [{ name: attack, x: 0, y: 0, code: "A", role: attack, mode: attack, days: attack }],
+    homes: [{ name: attack, x: 0, y: 0, price: 1, area: 1, rooms: 1, rent: attack, img: attack }],
+    formula: attack,
+  };
+  const both = file({ sh: shared, bj: shared });
+  const before = await page.run("localStorage.getItem('yiju5-sh')");
+  // Room for the first city only.
+  await page.run(`window.put = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key === "yiju5-bj") throw Error("full");
+      put.call(this, key, value);
+    }; 0`);
+  await page.run(feed(both, "replaceAll"));
+  assert.match(await page.run("$('backupError').textContent"), /没有导入任何内容/);
+  await page.run("Storage.prototype.setItem = put; $('modal').close(); 0");
+  assert.equal(await page.run("localStorage.getItem('yiju5-sh')"), before);
+  assert.equal(await page.run("localStorage.getItem('yiju5-bj')"), null);
+
+  await page.run(feed(file({ sh: shared }), "replaceAll"));
+  await page.until(settled);
+  await page.run("detail(0)");
+  await sleep(200);
+  assert.equal(await page.run("window.hacked"), undefined);
+  assert.equal(await page.run("rank.length"), 1);
+});
+
+app("公式缺少数据时只暂停，补齐后可以继续使用", async () => {
+  const page = await browser.open();
+  await page.goto();
+  await page.run("state.formula = '-月租'; state.sort = 'custom'; state.homes[0].rent = null; render()");
+  assert.deepEqual(await page.run("[state.sort, state.formula]"), ["total", "-月租"]);
+  await page.run(`edit("house", 0); $("rent").value = 9000; $("editor").requestSubmit(); 0`);
+  await page.run("$('sort').value = 'custom'; $('sort').onchange({ target: $('sort') }); 0");
+  assert.equal(await page.run("state.sort"), "custom");
 });

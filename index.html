@@ -54,6 +54,13 @@
       <button onclick="about()" data-i="info" title="评分说明">
         <span>评分说明</span></button
       ><button
+        id="backup"
+        onclick="backups()"
+        data-i="swap"
+        title="备份与分享"
+      >
+        <span>备份与分享</span></button
+      ><button
         id="export"
         class="primary"
         onclick="downloadCSV()"
@@ -65,6 +72,7 @@
     </header>
     <div id="unsaved" role="alert" hidden>
       浏览器没能保存数据，可能是存储空间已满或被禁用。现在的修改在关闭页面后会丢失。
+      <button class="link" onclick="saveBackup()">下载备份</button>
     </div>
     <main>
       <aside>
@@ -183,6 +191,7 @@
     <script src="src/components/cities.js"></script>
     <script src="src/components/streets.js"></script>
     <script src="src/components/facilities.js"></script>
+    <script src="src/components/backup.js"></script>
     <script src="src/main.js"></script>
   </body>
 </html>

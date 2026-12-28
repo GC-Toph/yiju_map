@@ -173,7 +173,7 @@ function commitPois(pois, imports = state.imports) {
   const before = { pois: state.pois, imports: state.imports };
   Object.assign(state, { pois, imports });
   indexPlaces();
-  if (state.formula)
+  if (state.sort === "custom")
     try {
       calculateCustom(state.formula);
     } catch (e) {
