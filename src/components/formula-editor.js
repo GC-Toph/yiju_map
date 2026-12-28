@@ -164,7 +164,7 @@ function openFormula() {
     state.formula = expression;
     state.sort = expression ? "custom" : "total";
     $("modal").close();
-    render();
+    rerank();
     $("cards").scrollTop = 0;
     toast(expression ? "已按公式从高到低排序" : "已恢复自动加权");
   }

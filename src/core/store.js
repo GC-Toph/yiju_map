@@ -41,6 +41,7 @@ function parse(text) {
     return null;
   }
 }
+// Returns whether edits from another tab were merged in.
 function save() {
   const key = "yiju5-" + city,
     stored = read(key),
@@ -55,6 +56,7 @@ function save() {
   if (done) saved = text;
   // Stays visible until a save succeeds, so no success message can cover it.
   $("unsaved").hidden = done && saveAreas() && write("yiju5-city", city);
+  return !!theirs;
 }
 // Shows what other tabs stored. While something is being edited here, save() merges it instead.
 function followTabs() {

@@ -8,17 +8,22 @@ function xy(p) {
   };
 }
 const center = { x: 0, y: 0 };
+const cellSize = 1500;
+const cellKey = (a, b) => a * 65536 + b;
 function inside(p) {
   const geo = ll(p);
   return validCoords(geo.lng, geo.lat);
 }
 function indexPlaces() {
   cache.clear();
-  // Build once on city change or point edits. String keys work outside the old city bounds.
+  // Built once per city change or facility edit.
   function index(rows) {
     const cells = new Map();
     for (const q of rows) {
-      const key = Math.floor(q[0] / 1500) + "," + Math.floor(q[1] / 1500);
+      const key = cellKey(
+        Math.floor(q[0] / cellSize),
+        Math.floor(q[1] / cellSize),
+      );
       if (!cells.has(key)) cells.set(key, []);
       cells.get(key).push(q);
     }
@@ -55,20 +60,23 @@ function nearest(x, y, i, complete = surveyed(x, y)) {
   const lists = [indices[i].manual];
   // Bulk data ends at the edge of its survey. Past it, the nearest entry would only look like a long way to go.
   if (complete) lists.push(indices[i].survey);
-  const gx = Math.floor(x / 1500),
-    gy = Math.floor(y / 1500);
-  for (const { cells, rows } of lists) {
-    if (rows.length < 40) {
-      for (const q of rows) probe(q);
-      continue;
-    }
-    for (let a = gx - 1; a <= gx + 1; a++)
-      for (let b = gy - 1; b <= gy + 1; b++) {
-        const cell = cells.get(a + "," + b);
-        if (cell) for (const q of cell) probe(q);
+  const gx = Math.floor(x / cellSize),
+    gy = Math.floor(y / cellSize);
+  for (const { cells, rows } of lists)
+    // Search outward ring by ring. Past ring r, everything left is at least r cells away.
+    for (let r = 0; dist > (Math.max(0, r - 1) * cellSize) ** 2; r++) {
+      if ((2 * r + 1) ** 2 > rows.length) {
+        for (const q of rows) probe(q);
+        break;
       }
-    if (dist > 1500 ** 2) for (const q of rows) probe(q);
-  }
+      for (let a = gx - r; a <= gx + r; a++) {
+        const step = Math.abs(a - gx) === r ? 1 : 2 * r;
+        for (let b = gy - r; b <= gy + r; b += step) {
+          const cell = cells.get(cellKey(a, b));
+          if (cell) for (const q of cell) probe(q);
+        }
+      }
+    }
   return { dist: Math.sqrt(dist), p };
 }
 function local(x, y) {

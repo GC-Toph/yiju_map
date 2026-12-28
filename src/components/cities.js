@@ -1,4 +1,5 @@
 let gazetteer = [],
+  gazetteerKeys, // [normalised name, lower-case aliases] of each gazetteer row
   cityList = [],
   towns = [],
   cityIndex = [];
@@ -40,13 +41,18 @@ function coords(text) {
 function cityMatches(text) {
   let term = compact(text).replace(/市$/, "");
   if (!term) return [];
+  gazetteerKeys ??= gazetteer.map(([name, , , , , alias]) => [
+    compact(name).replace(/市$/, ""),
+    alias.toLowerCase(),
+  ]);
   const exact = [],
     rest = [];
-  for (const [name, lon, lat, cc, level, alias] of gazetteer) {
-    const n = compact(name).replace(/市$/, "");
-    const hit = n === term || alias.toLowerCase().split(" ").includes(term);
-    if (!hit && !n.includes(term) && !alias.toLowerCase().includes(term))
-      continue;
+  for (let i = 0; i < gazetteer.length; i++) {
+    const [n, alias] = gazetteerKeys[i],
+      aliased = alias.includes(term);
+    if (!aliased && !n.includes(term)) continue;
+    const [name, lon, lat, cc] = gazetteer[i],
+      hit = n === term || (aliased && alias.split(" ").includes(term));
     let list = hit ? exact : rest;
     if (
       list.length < 10 &&
@@ -157,10 +163,10 @@ function blankData(item) {
 }
 function setupTowns() {
   towns = [];
-  for (const [name, lon, lat, cc, level] of gazetteer) {
+  for (const [name, lon, lat] of gazetteer) {
     if (Math.abs(data.lat - lat) > 2 || Math.abs(data.lon - lon) > 3) continue;
     const { x, y } = xy({ lat, lng: lon });
-    towns.push([name, x, y, -1, level]);
+    towns.push([name, x, y, -1]);
   }
-  if (data.id) towns.unshift([data.name, 0, 0, -1, 0]);
+  if (data.id) towns.unshift([data.name, 0, 0, -1]);
 }

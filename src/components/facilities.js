@@ -232,7 +232,12 @@ function editFacility(id = -1, p = null) {
     commit(list);
   };
 }
+let marked; // the list whose markers are on the map; edits always replace the list
 function markFacilities() {
+  if (marked === state.pois) return;
+  marked = state.pois;
+  facilityMarks.clearLayers();
+  importedMarks.clearLayers();
   $("poiCount").textContent = state.pois.length
     ? "已补充 " + state.pois.length + " 处"
     : "医院、教育、超市等";
@@ -247,7 +252,7 @@ function markFacilities() {
       }),
     })
       .on("click", () => atMark(p, () => editFacility(i)))
-      .addTo(marks);
+      .addTo(p.batch ? importedMarks : facilityMarks);
   });
 }
 function houseExtras(h) {

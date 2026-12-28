@@ -15,7 +15,11 @@ L.control
   .addAttribution(
     '<span id="demo">示例房源 · </span>通勤估算 | <a href="https://leafletjs.com/" target="_blank">Leaflet</a> · © <a href="https://openstreetmap.org/copyright" target="_blank">OpenStreetMap</a> 贡献者',
   );
-const marks = L.layerGroup().addTo(map),
+const pointMarks = L.layerGroup().addTo(map),
+  homeMarks = L.layerGroup().addTo(map),
+  facilityMarks = L.layerGroup().addTo(map),
+  importedMarks = L.layerGroup(), // on the map only when zoomed in, see showImported()
+  detailZoom = 14.4, // facility names and imported facilities appear from here
   canvas = L.DomUtil.create(
     "canvas",
     "leaflet-layer",
@@ -53,7 +57,15 @@ function fit() {
   );
   map.setView(ll({ x, y }), z, { animate: false });
 }
+let frame = 0;
+// One action can ask for several repaints, such as refitting the view and re-ranking. Draw once per frame.
 function paint() {
+  frame ||= requestAnimationFrame(() => {
+    frame = 0;
+    drawMap();
+  });
+}
+function drawMap() {
   if (loading || !data) return;
   let z = map.getZoom(),
     size = map.getSize(),
@@ -117,10 +129,10 @@ function paint() {
       for (let arr of data.geo[g]) {
         let [x, y, r, t] = arr.rect;
         if (r < left || x > right || y > top || t < bt) continue;
+        // Areas need no closePath(): fill() closes them, while each call here re-measures the whole path.
         pp.moveTo(X(arr[0]), Y(arr[1]));
         for (let i = 2; i < arr.length; i += 2)
           pp.lineTo(X(arr[i]), Y(arr[i + 1]));
-        if (g < 2) pp.closePath();
       }
       drawn[g] = pp;
     }
@@ -332,7 +344,7 @@ function paint() {
       (z < 12.7 ? 42 : z < 13.8 ? 29 : 18) + (t === 0 ? 11 : 0),
     );
   }
-  if (z >= 14.4)
+  if (z >= detailZoom)
     for (let [i, list] of data.poi.entries())
       for (let [x, y, n] of list) {
         if (x < left || x > right || y < bt || y > top) continue;
@@ -349,6 +361,12 @@ function paint() {
       }
 }
 map.on("moveend", paint);
+// Hundreds of imported facilities would hide a zoomed-out map.
+function showImported() {
+  if (map.getZoom() >= detailZoom) importedMarks.addTo(map);
+  else importedMarks.remove();
+}
+map.on("zoomend", showImported);
 new ResizeObserver(() => {
   map.invalidateSize({ pan: false });
   paint();

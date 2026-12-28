@@ -2,6 +2,7 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const Formula = require("../src/core/formula.js");
 const Scoring = require("../src/core/scoring.js");
+const Records = require("../src/core/records.js");
 const config = require("../data/defaults.json");
 const station = (code, x) => ({
   x,
@@ -143,4 +144,32 @@ test("地名索引支持五城之外的城市，坐标列顺序为经度、纬�
       ),
     );
   }
+});
+test("合并两个标签页的修改", () => {
+  const point = (code, name) => ({ code, name });
+  const base = {
+    works: [point("A", "公司")],
+    homes: [{ name: "甲" }, { name: "乙" }],
+    pois: [],
+    budget: 800,
+    sort: "total",
+  };
+  const mine = {
+    ...base,
+    works: [...base.works, point("B", "学校")],
+    homes: [{ name: "乙" }, { name: "丙" }],
+    sort: "price",
+  };
+  const theirs = {
+    ...base,
+    works: [point("A", "新公司"), point("B", "医院")],
+    homes: [{ name: "甲" }, { name: "乙", price: 5 }, { name: "丁" }],
+    budget: 600,
+  };
+  const out = Records.merge(base, mine, theirs);
+  assert.deepEqual(out.homes, [{ name: "乙", price: 5 }, { name: "丁" }, { name: "丙" }]);
+  assert.deepEqual(out.works, [point("A", "新公司"), point("B", "医院"), point("C", "学校")]);
+  assert.equal(out.budget, 600);
+  assert.equal(out.sort, "price");
+  assert.deepEqual(Records.merge(base, base, theirs), theirs);
 });

@@ -10,13 +10,11 @@ function clearSamples() {
     render();
   };
 }
+// Shows the saved record everywhere it appears.
 function render() {
   save();
-  active = null;
-  marks.clearLayers();
-  map.closePopup();
+  pointMarks.clearLayers();
   $("wc").textContent = state.works.length;
-  $("hc").textContent = state.homes.length;
   $("jobs").innerHTML = state.works
     .map((p, i) => {
       let color = colors[i % colors.length],
@@ -32,7 +30,7 @@ function render() {
         zIndexOffset: 900,
       })
         .on("click", () => atMark(p, () => edit("work", i)))
-        .addTo(marks);
+        .addTo(pointMarks);
       return `<button class="job" onclick="edit('work',${i})"><span class="letter" style="--c:${color}">${ch}</span><div class="fill"><strong style="display:block">${esc(p.name)} <span class="role">${p.role} · ${p.direction === "far" ? "远离" : "靠近"}</span></strong><small>${icon(p.mode, 15)}${p.mode}<i></i>${p.days} 天/周<i></i>${p.importance} 倍</small></div>${icon("edit", 17)}</button>`;
     })
     .join("");
@@ -40,6 +38,21 @@ function render() {
     $("jobs").innerHTML =
       '<p class="note">搜索或在地图选点，添加工作地点、学校等常去的地方。</p>';
   markFacilities();
+  renderRanking();
+  $("legend").hidden =
+    !hot || (!state.works.length && !state.pois.length && !!data.id);
+  paint();
+}
+// Sorting and formulas change only the ranking, never the points or map colours.
+function rerank() {
+  if (save()) render();
+  else renderRanking();
+}
+function renderRanking() {
+  active = null;
+  homeMarks.clearLayers();
+  map.closePopup();
+  $("hc").textContent = state.homes.length;
   rank = orderedHomes();
   $("sort").value = state.sort;
   $("formulaStatus").hidden = !state.formula;
@@ -68,7 +81,7 @@ function render() {
           zIndexOffset: i ? 100 : 600,
         })
           .on("click", () => atMark(p, () => detail(i)))
-          .addTo(marks);
+          .addTo(homeMarks);
         p.marker = el;
         return `<button id="r${i}" class="card" onclick="detail(${i})"><div class="photo">${p.img ? `<img alt="" src="${photo(p.img)}">` : icon("home", 28)}<b>${i + 1}</b></div><div class="fill"><h3>${esc(p.name)}</h3><div class="meta">${p.rooms} 室<i></i>${p.area} ㎡<i></i>${p.yield == null ? "租金待补" : p.yield.toFixed(2) + "%"}</div><div class="price">${p.price}<small>万</small>${p.price > state.budget ? '<span class="pill">超预算</span>' : p.points.some((v, j) => state.works[j].direction !== "far" && v.time > v.target) ? '<span class="pill">超时</span>' : p.life == null ? '<span class="pill">配套待补</span>' : ""}</div></div><div class="score">${n}<small>${state.sort === "custom" ? "公式值" : "分"}</small></div></button>`;
       })
@@ -79,10 +92,7 @@ function render() {
       '<button class="muted" style="margin:12px auto" onclick="clearSamples()">移除示例房源</button>',
     );
   if ($("demo")) $("demo").hidden = !rank.some((p) => p.img);
-  $("legend").hidden =
-    !hot || (!state.works.length && !state.pois.length && !!data.id);
   $("export").disabled = !rank.length;
-  paint();
 }
 function atMark(p, fn) {
   if (picking) takePick(p);

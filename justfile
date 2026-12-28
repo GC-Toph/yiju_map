@@ -12,6 +12,6 @@ single:
 serve port="8080":
     "{{python}}" -m http.server {{quote(port)}} --bind 127.0.0.1
 
-# Run the expression and scoring tests (Node 18+).
+# Run the tests (Node 18+). With Node 22+ and Chrome or Edge, the page itself is tested too.
 test:
     node --test tests/*.test.cjs
