@@ -25,10 +25,12 @@ function orderedHomes() {
     try {
       homes = calculateCustom(state.formula);
     } catch (err) {
-      toast("已恢复默认排序。" + err.message);
-      state.sort = "total";
-      state.formula = "";
-      save();
+      // Kept but paused, so filling in what is missing brings it back.
+      if (state.sort === "custom") {
+        toast("排序公式已暂停。" + err.message);
+        state.sort = "total";
+        save();
+      }
     }
   }
   homes ??= state.homes.map((h, id) => ({ ...h, id, ...evaluate(h) }));
@@ -164,7 +166,7 @@ function openFormula() {
     state.formula = expression;
     state.sort = expression ? "custom" : "total";
     $("modal").close();
-    render();
+    rerank();
     $("cards").scrollTop = 0;
     toast(expression ? "已按公式从高到低排序" : "已恢复自动加权");
   }

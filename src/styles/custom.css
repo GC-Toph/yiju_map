@@ -1,7 +1,13 @@
 #lookup {
   position: relative;
   width: min(35vw, 510px);
+  min-width: 0;
   margin-left: 16px;
+}
+.brand,
+.city,
+header button {
+  flex: none;
 }
 .searchBar {
   border: 1px solid #dde5e6;
@@ -204,7 +210,7 @@ body.picking #lookup {
 #jobs .job {
   min-width: 0;
 }
-@media (max-width: 920px) {
+@media (max-width: 1080px) {
   header {
     gap: 10px;
   }
@@ -397,4 +403,42 @@ body.picking #lookup {
 }
 #toast {
   bottom: 90px;
+}
+.outline {
+  border: 1px solid #cfe2de;
+  color: #166e60;
+}
+.listTitle {
+  margin: 18px 0 6px;
+}
+.listTitle h3 {
+  margin: 0;
+}
+#unsaved .link {
+  display: inline-flex;
+  padding: 0 0 0 8px;
+}
+#unsaved {
+  flex: none;
+  padding: 9px var(--pad);
+  background: #fdecea;
+  color: #8f2c22;
+  font-size: 14px;
+}
+#faded {
+  display: block;
+  margin-top: 6px;
+  color: #58666c;
+  font-size: 12px;
+}
+@media (max-width: 380px) {
+  header {
+    gap: 3px 5px;
+  }
+  .city {
+    margin-left: 0;
+  }
+  #city {
+    width: 70px;
+  }
 }

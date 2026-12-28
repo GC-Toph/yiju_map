@@ -58,6 +58,7 @@ function edit(type, id = -1, p = null) {
             ),
             distances: groups.slice(0, 5).map((_, i) => numOrNull("d" + i)),
             rooms: +$("rooms").value,
+            updated: Date.now(), // decides which copy to keep when lists are combined
             quality: groups
               .slice(0, 5)
               .map((s, i) =>
@@ -69,7 +70,7 @@ function edit(type, id = -1, p = null) {
     const next = arr.slice();
     if (id < 0) next.push(item);
     else next[id] = item;
-    if (state.formula) {
+    if (state.sort === "custom") {
       try {
         calculateCustom(state.formula, {
           ...state,
@@ -94,8 +95,8 @@ function edit(type, id = -1, p = null) {
     $("modal").close();
     fit();
     render();
-    if (!work) {
-      let index = rank.findIndex((a) => a.id === arr.indexOf(item));
+    const index = rank.findIndex((a) => a.id === state.homes.indexOf(item));
+    if (index >= 0) {
       $("cards").scrollTop = $("r" + index).offsetTop - $("r0").offsetTop;
       toast("已更新排名 · 第 " + (index + 1) + " 名");
     } else toast("热力图与排名已更新");
@@ -179,14 +180,10 @@ function removeItem() {
   };
 }
 
-function nextCode() {
-  return "ABCDEFGHIJKL"
-    .split("")
-    .find((c) => !state.works.some((w) => w.code === c));
-}
+const nextCode = () => Records.freeCode(state.works);
 function pointEditor(original, p) {
   const role = original?.role || groups[p?.k] || "工作";
-  return `<label>地点类别<select id="role">${["工作", ...groups, "家人", "其他"].map((m) => `<option ${m === role ? "selected" : ""}>${m}</option>`).join("")}</select></label>
+  return `<label>地点类别<select id="role">${roles.map((m) => `<option ${m === role ? "selected" : ""}>${m}</option>`).join("")}</select></label>
  <label>偏好<select id="direction"><option value="near">越近越好</option><option value="far" ${original?.direction === "far" ? "selected" : ""}>越远越好</option></select></label>
  ${field("importance", "重要度（倍）", original?.importance ?? 1, 0.1, 10, 0.1)}
  ${field("pointQuality", "质量（0–100）", original?.quality ?? 100, 0, 100)}

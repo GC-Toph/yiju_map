@@ -15,7 +15,11 @@ L.control
   .addAttribution(
     '<span id="demo">示例房源 · </span>通勤估算 | <a href="https://leafletjs.com/" target="_blank">Leaflet</a> · © <a href="https://openstreetmap.org/copyright" target="_blank">OpenStreetMap</a> 贡献者',
   );
-const marks = L.layerGroup().addTo(map),
+const pointMarks = L.layerGroup().addTo(map),
+  homeMarks = L.layerGroup().addTo(map),
+  facilityMarks = L.layerGroup().addTo(map),
+  importedMarks = L.layerGroup(), // on the map only when zoomed in, see showImported()
+  detailZoom = 14.4, // facility names and imported facilities appear from here
   canvas = L.DomUtil.create(
     "canvas",
     "leaflet-layer",
@@ -53,7 +57,15 @@ function fit() {
   );
   map.setView(ll({ x, y }), z, { animate: false });
 }
+let frame = 0;
+// One action can ask for several repaints, such as refitting the view and re-ranking. Draw once per frame.
 function paint() {
+  frame ||= requestAnimationFrame(() => {
+    frame = 0;
+    drawMap();
+  });
+}
+function drawMap() {
   if (loading || !data) return;
   let z = map.getZoom(),
     size = map.getSize(),
@@ -110,26 +122,27 @@ function paint() {
     top = oy / k,
     bt = (oy - h) / k;
   c.lineJoin = c.lineCap = "round";
+  const drawn = []; // each layer's path in this view, shared by its passes below
   function draw(g, color, l = 0) {
-    if (!data.geo[g].current) {
+    if (!drawn[g]) {
       let pp = new Path2D();
       for (let arr of data.geo[g]) {
         let [x, y, r, t] = arr.rect;
         if (r < left || x > right || y > top || t < bt) continue;
+        // Areas need no closePath(): fill() closes them, while each call here re-measures the whole path.
         pp.moveTo(X(arr[0]), Y(arr[1]));
         for (let i = 2; i < arr.length; i += 2)
           pp.lineTo(X(arr[i]), Y(arr[i + 1]));
-        if (g < 2) pp.closePath();
       }
-      data.geo[g].current = pp;
+      drawn[g] = pp;
     }
     if (l) {
       c.strokeStyle = color;
       c.lineWidth = l;
-      c.stroke(data.geo[g].current);
+      c.stroke(drawn[g]);
     } else {
       c.fillStyle = color;
-      c.fill(data.geo[g].current);
+      c.fill(drawn[g]);
     }
   }
   if (showLocal && !data.id && z > 8) {
@@ -146,8 +159,8 @@ function paint() {
       draw(i, i === 8 ? "#d8c9ad" : "#d9d8d0", (i - 1.8) * sf);
     for (let i = 6; i < 9; i++)
       draw(i, i === 8 ? "#fff2c9" : "#fff", (i - 3) * sf);
-    data.geo.forEach((g) => delete g.current);
   }
+  let faded = false;
   if (hot && z >= 8 && (state.works.length || state.pois.length || !data.id)) {
     const step = Math.max(135, Math.round(18 / k / 50) * 50),
       x0 = Math.floor(left / step) * step,
@@ -175,13 +188,17 @@ function paint() {
           y = y0 - j * step;
         if (!inside({ x, y })) continue;
         const pos = xy(map.containerPointToLatLng([X(x) - 100, Y(y) - 100]));
-        let s = evaluate(pos).areaScore;
+        const { areaScore: s, life } = evaluate(pos);
         if (s == null) continue;
+        // Without facility data nearby the colour rests on the chosen places alone, so it is drawn fainter.
+        const unknown = life == null && (state.pois.length || !data.id);
+        if (unknown) faded = true;
         let v = Math.max(0, Math.min(7.99, (s - 54) / 4.35)),
           r = Math.floor(v);
         for (let t = 0; t < 4; t++)
           buf[(j * nx + i) * 4 + t] =
-            stops[r][t] * (1 - v + r) + stops[r + 1][t] * (v - r);
+            (stops[r][t] * (1 - v + r) + stops[r + 1][t] * (v - r)) *
+            (unknown && t === 3 ? 0.4 : 1);
       }
     ctx.putImageData(img, 0, 0);
     let cell = step * k;
@@ -190,6 +207,7 @@ function paint() {
     c.drawImage(grid, X(x0) - cell / 2, Y(y0) - cell / 2, nx * cell, ny * cell);
     c.restore();
   }
+  $("faded").hidden = !faded;
   if (!showLocal) return;
   c.save();
   c.globalAlpha = 0.88;
@@ -326,7 +344,7 @@ function paint() {
       (z < 12.7 ? 42 : z < 13.8 ? 29 : 18) + (t === 0 ? 11 : 0),
     );
   }
-  if (z >= 14.4)
+  if (z >= detailZoom)
     for (let [i, list] of data.poi.entries())
       for (let [x, y, n] of list) {
         if (x < left || x > right || y < bt || y > top) continue;
@@ -343,6 +361,12 @@ function paint() {
       }
 }
 map.on("moveend", paint);
+// Hundreds of imported facilities would hide a zoomed-out map.
+function showImported() {
+  if (map.getZoom() >= detailZoom) importedMarks.addTo(map);
+  else importedMarks.remove();
+}
+map.on("zoomend", showImported);
 new ResizeObserver(() => {
   map.invalidateSize({ pan: false });
   paint();

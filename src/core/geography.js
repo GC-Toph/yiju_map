@@ -8,32 +8,46 @@ function xy(p) {
   };
 }
 const center = { x: 0, y: 0 };
+const cellSize = 1500;
+const cellKey = (a, b) => a * 65536 + b;
 function inside(p) {
   const geo = ll(p);
   return validCoords(geo.lng, geo.lat);
 }
 function indexPlaces() {
   cache.clear();
-  // Build once on city change or point edits. String keys work outside the old city bounds.
+  // Built once per city change or facility edit.
   function index(rows) {
     const cells = new Map();
     for (const q of rows) {
-      const key = Math.floor(q[0] / 1500) + "," + Math.floor(q[1] / 1500);
+      const key = cellKey(
+        Math.floor(q[0] / cellSize),
+        Math.floor(q[1] / cellSize),
+      );
       if (!cells.has(key)) cells.set(key, []);
       cells.get(key).push(q);
     }
     return { cells, rows };
   }
+  const rows = (i, imported) =>
+    state.pois
+      .filter((p) => p.k === i && !p.batch === !imported)
+      .map((p) => [p.x, p.y, p.name, 0, p.quality]);
   indices = groups.map((_, i) => ({
-    base: index(data.poi[i]),
-    manual: index(
-      state.pois
-        .filter((p) => p.k === i)
-        .map((p) => [p.x, p.y, p.name, 0, p.quality]),
-    ),
+    manual: index(rows(i, false)),
+    survey: index([...data.poi[i], ...rows(i, true)]),
   }));
 }
-function nearest(x, y, i) {
+// Facilities are fully recorded here: inside the bundled pack, or a view imported from the street layer.
+function surveyed(x, y) {
+  return (
+    (!data.id && Math.max(Math.abs(x), Math.abs(y)) <= 22300) ||
+    state.imports.some(
+      ({ box: [l, b, r, t] }) => x >= l && x <= r && y >= b && y <= t,
+    )
+  );
+}
+function nearest(x, y, i, complete = surveyed(x, y)) {
   let dist = Infinity,
     p = null;
   function probe(q) {
@@ -44,31 +58,35 @@ function nearest(x, y, i) {
     }
   }
   const lists = [indices[i].manual];
-  // This condition only controls coverage of the legacy pack, not point selection.
-  if (!data.id && Math.max(Math.abs(x), Math.abs(y)) <= 22300)
-    lists.push(indices[i].base);
-  const gx = Math.floor(x / 1500),
-    gy = Math.floor(y / 1500);
-  for (const { cells, rows } of lists) {
-    if (rows.length < 40) {
-      for (const q of rows) probe(q);
-      continue;
-    }
-    for (let a = gx - 1; a <= gx + 1; a++)
-      for (let b = gy - 1; b <= gy + 1; b++) {
-        const cell = cells.get(a + "," + b);
-        if (cell) for (const q of cell) probe(q);
+  // Bulk data ends at the edge of its survey. Past it, the nearest entry would only look like a long way to go.
+  if (complete) lists.push(indices[i].survey);
+  const gx = Math.floor(x / cellSize),
+    gy = Math.floor(y / cellSize);
+  for (const { cells, rows } of lists)
+    // Search outward ring by ring. Past ring r, everything left is at least r cells away.
+    for (let r = 0; dist > (Math.max(0, r - 1) * cellSize) ** 2; r++) {
+      if ((2 * r + 1) ** 2 > rows.length) {
+        for (const q of rows) probe(q);
+        break;
       }
-    if (dist > 1500 ** 2) for (const q of rows) probe(q);
-  }
+      for (let a = gx - r; a <= gx + r; a++) {
+        const step = Math.abs(a - gx) === r ? 1 : 2 * r;
+        for (let b = gy - r; b <= gy + r; b += step) {
+          const cell = cells.get(cellKey(a, b));
+          if (cell) for (const q of cell) probe(q);
+        }
+      }
+    }
   return { dist: Math.sqrt(dist), p };
 }
 function local(x, y) {
   const key = x + "," + y;
   if (cache.has(key)) return cache.get(key);
+  const complete = surveyed(x, y);
   const a = groups.map((_, i) => {
-    const { dist, p } = nearest(x, y, i);
-    if (!p) return { p: null, dist: null, score: null };
+    const { dist, p } = nearest(x, y, i, complete);
+    if (!p || (!complete && dist > Scoring.reach(i)))
+      return { p: null, dist: null, score: null };
     const extra = p[3],
       bonus =
         i === 3 ? Math.min(8, extra / 15000) : i === 1 ? 0 : extra ? 6 : 0;

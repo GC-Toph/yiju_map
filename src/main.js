@@ -1,4 +1,4 @@
-readCities();
+readAreas();
 $("city").onchange = (e) => {
   if (e.target.value === "new") {
     $("city").value = city;
@@ -8,7 +8,7 @@ $("city").onchange = (e) => {
 $("sort").onchange = (e) => {
   if (loading) return;
   state.sort = e.target.value;
-  render();
+  rerank();
   $("cards").scrollTop = 0;
 };
 try {

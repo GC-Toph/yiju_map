@@ -54,6 +54,13 @@
       <button onclick="about()" data-i="info" title="评分说明">
         <span>评分说明</span></button
       ><button
+        id="backup"
+        onclick="backups()"
+        data-i="swap"
+        title="备份与分享"
+      >
+        <span>备份与分享</span></button
+      ><button
         id="export"
         class="primary"
         onclick="downloadCSV()"
@@ -63,6 +70,10 @@
         <span>导出排名</span>
       </button>
     </header>
+    <div id="unsaved" role="alert" hidden>
+      浏览器没能保存数据，可能是存储空间已满或被禁用。现在的修改在关闭页面后会丢失。
+      <button class="link" onclick="saveBackup()">下载备份</button>
+    </div>
     <main>
       <aside>
         <section id="workPanel">
@@ -124,6 +135,7 @@
         <div id="legend" class="float">
           <b>选房适宜度</b>
           <div>低<span></span>高</div>
+          <small id="faded" hidden>浅色处配套待补充</small>
         </div>
         <div id="tools">
           <button
@@ -163,6 +175,7 @@
     <script src="vendor/leaflet/leaflet.min.js"></script>
     <script src="src/core/formula.js"></script>
     <script src="src/core/scoring.js"></script>
+    <script src="src/core/records.js"></script>
     <script src="src/core/assets.js"></script>
     <script src="src/components/ui.js"></script>
     <script src="src/core/store.js"></script>
@@ -178,6 +191,7 @@
     <script src="src/components/cities.js"></script>
     <script src="src/components/streets.js"></script>
     <script src="src/components/facilities.js"></script>
+    <script src="src/components/backup.js"></script>
     <script src="src/main.js"></script>
   </body>
 </html>

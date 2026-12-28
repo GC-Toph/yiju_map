@@ -2,6 +2,7 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const Formula = require("../src/core/formula.js");
 const Scoring = require("../src/core/scoring.js");
+const Records = require("../src/core/records.js");
 const config = require("../data/defaults.json");
 const station = (code, x) => ({
   x,
@@ -143,4 +144,86 @@ test("地名索引支持五城之外的城市，坐标列顺序为经度、纬�
       ),
     );
   }
+});
+test("合并两个标签页的修改", () => {
+  const point = (code, name) => ({ code, name });
+  const base = {
+    works: [point("A", "公司")],
+    homes: [{ name: "甲" }, { name: "乙" }],
+    pois: [],
+    budget: 800,
+    sort: "total",
+  };
+  const mine = {
+    ...base,
+    works: [...base.works, point("B", "学校")],
+    homes: [{ name: "乙" }, { name: "丙" }],
+    sort: "price",
+  };
+  const theirs = {
+    ...base,
+    works: [point("A", "新公司"), point("B", "医院")],
+    homes: [{ name: "甲" }, { name: "乙", price: 5 }, { name: "丁" }],
+    budget: 600,
+  };
+  const out = Records.merge(base, mine, theirs);
+  assert.deepEqual(out.homes, [{ name: "乙", price: 5 }, { name: "丁" }, { name: "丙" }]);
+  assert.deepEqual(out.works, [point("A", "新公司"), point("B", "医院"), point("C", "学校")]);
+  assert.equal(out.budget, 600);
+  assert.equal(out.sort, "price");
+  assert.deepEqual(Records.merge(base, base, theirs), theirs);
+});
+const rules = {
+  modes: ["地铁", "步行"],
+  roles: ["工作", "其他"],
+  builtin: ["sh"],
+  settings: config,
+};
+const person = (code, name, x = 0) => ({ ...station(code, x), name, mode: "地铁", role: "工作" });
+const flat = (name, x, extra) => ({ name, x, y: 0, price: 1, area: 1, rooms: 1, rent: null, ...extra });
+const record = (fields) => ({
+  ...{ works: [], homes: [], pois: [], imports: [], weights: config.weights },
+  ...{ budget: 800, limit: 60, sort: "total", formula: "", online: false },
+  ...fields,
+});
+test("备份写出后能原样读回，无法识别的文件会说明原因", () => {
+  const saved = record({
+    works: [person("A", "公司")],
+    homes: [flat("甲", 0, { minutes: { A: 12 }, quality: [1, null, null, null, 0], updated: 5 })],
+    pois: [{ name: "医院", x: 1, y: 2, k: 0, quality: null, batch: 7 }],
+    imports: [{ id: 7, box: [-1, -1, 9, 9] }],
+    formula: "A时间",
+  });
+  const area = { id: "u1", name: "成都", lon: 104, lat: 30, online: true };
+  const text = JSON.stringify(Records.pack({ sh: saved, u1: record() }, [area]));
+  const file = Records.unpack(text, rules);
+  assert.deepEqual(file.cities, { sh: saved, u1: record() });
+  assert.deepEqual(file.areas, [area]);
+  const read = (value) => () => Records.unpack(JSON.stringify(value), rules);
+  const wrap = (sh) => read({ app: "yiju", version: 1, cities: { sh } });
+  assert.throws(() => Records.unpack("{", rules), /不是有效的 JSON/);
+  assert.throws(read([]), /补充配套/);
+  assert.throws(read({ homes: [] }), /不是宜居地图/);
+  assert.throws(read({ app: "yiju", version: 2, cities: {} }), /更新的版本/);
+  assert.throws(read({ app: "yiju", cities: {} }), /没有可导入/);
+  assert.throws(wrap("x"), /缺少关注地点或房源/);
+  assert.throws(wrap({ works: [], homes: [{ name: "甲" }] }), /第 1 个房源/);
+  assert.throws(wrap({ works: [person("A", "一"), person("A", "二")], homes: [] }), /代号重复/);
+});
+test("合并文件：较新的房源优先，不加入文件里的示例，也不删除自己的内容", () => {
+  const mine = record({
+    works: [..."BCDEFGHIJKL"].map((c, i) => person(c, "点" + c, i * 100)),
+    homes: [flat("样板", 0, { img: 1 }), flat("甲", 0, { price: 9, updated: 2 }), flat("乙", 0, { price: 9, updated: 9 })],
+  });
+  const file = record({
+    works: [person("A", "公司", 5000), person("B", "学校", 6000)],
+    homes: [flat("甲", 20, { updated: 3 }), flat("乙", 0, { updated: 3 }), flat("甲", 800), flat("样板二", 0, { img: 2 })],
+    budget: 1,
+  });
+  const { record: out, added } = Records.combine(mine, file);
+  assert.deepEqual(added, { homes: 1, updated: 1, points: 1, facilities: 0, skipped: 1 });
+  assert.deepEqual(out.homes.map((h) => [h.name, h.x, h.price]), [["样板", 0, 1], ["甲", 20, 1], ["乙", 0, 9], ["甲", 800, 1]]);
+  assert.equal(out.works.length, 12);
+  assert.equal(out.works.find((w) => w.name === "公司").code, "A");
+  assert.equal(out.budget, 800);
 });

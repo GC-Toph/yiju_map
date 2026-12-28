@@ -18,12 +18,13 @@ function lookupPlaces(text) {
     state.pois.map((p) => [p.name, p.x, p.y, p.k]),
     [...state.works, ...state.homes].map((p) => [p.name, p.x, p.y, -1]),
     data.search,
-    streetResults.values(),
+    streetPlaces(),
     towns,
   ];
   for (const layer of entries)
-    for (const [name, x, y, k] of layer) {
-      const n = compact(name);
+    for (const row of layer) {
+      const [name, x, y, k] = row,
+        n = (row[4] ??= compact(name)); // kept on the row, normalising costs more than matching
       if (n.includes(q) && inside({ x, y }))
         matches.push({
           place: name,
@@ -130,7 +131,9 @@ function searchList(input, list, select) {
       list.appendChild(b);
     }
   }
-  input.addEventListener("input", refresh);
+  // Pinyin still being composed is not a query yet.
+  input.addEventListener("input", (e) => e.isComposing || refresh());
+  input.addEventListener("compositionend", refresh);
   input.addEventListener("focus", refresh);
   input.addEventListener("keydown", (e) => {
     if (list.hidden || e.isComposing) return;
